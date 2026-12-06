@@ -331,8 +331,22 @@ const InstrumentViews = (() => {
     // 4排码 X 坐标（从左到右：变音码、高音码、中音码、低音码）
     const bridgeXs = [132, 232, 344, 448];
     const bridgeNames = ['变音码', '高音码', '中音码', '低音码'];
+    const bridgeHalfW = 5;
     const rowTop = 104;
     const rowStep = 34;
+    const rowCount = 8;
+
+    // 桐木面板梯形左右边界（对应 polygon: 104,70 476,70 526,362 54,362）
+    const boardLeftAtY = (y) => 104 - ((y - 70) / 292) * 50;
+    const boardRightAtY = (y) => 476 + ((y - 70) / 292) * 50;
+
+    // 背景装饰复弦（仅展示琴面完整钢丝走向，不拦截点击）
+    const baseStringsMarkup = Array.from({ length: rowCount }).map((_, row) => {
+      const cy = rowTop + row * rowStep;
+      const x1 = Number((boardLeftAtY(cy) + 2).toFixed(1));
+      const x2 = Number((boardRightAtY(cy) - 2).toFixed(1));
+      return `<line x1="${x1}" y1="${cy}" x2="${x2}" y2="${cy}" stroke="rgba(255,244,218,0.16)" stroke-width="1.4"/>`;
+    }).join('');
 
     const noteCoords = {};
 
@@ -341,7 +355,13 @@ const InstrumentViews = (() => {
       // 击弦点位于码条左侧紧邻处（符合真实击弦位置）
       const cx = bx - 22;
       const cy = rowTop + n.row * rowStep;
-      noteCoords[n.id] = { x: cx, y: cy, bx };
+      // 每段琴弦严格限定在相邻琴码之间（或左琴边到变音码之间），互不跨码重叠
+      const segX1 = n.col === 0
+        ? Number((boardLeftAtY(cy) + 2).toFixed(1))
+        : bridgeXs[n.col - 1] + bridgeHalfW;
+      const segX2 = bx - bridgeHalfW;
+      const segWidth = Number((segX2 - segX1).toFixed(1));
+      noteCoords[n.id] = { x: cx, y: cy, bx, segX1, segX2 };
 
       // 简谱上下加点
       let dotsMarkup = '';
@@ -356,19 +376,21 @@ const InstrumentViews = (() => {
       }
 
       return `
-        <g class="yq-note-group" data-note-id="${n.id}" style="cursor:pointer">
-          <!-- 对应的横向复弦微亮线 -->
-          <line class="yq-course-line" x1="76" y1="${cy}" x2="504" y2="${cy}"
-                stroke="rgba(255,244,218,0.22)" stroke-width="1.6"/>
-          <!-- 击弦波纹环 -->
-          <circle class="yq-ripple" cx="${cx}" cy="${cy}" r="15" fill="none" stroke="#ffd166" stroke-width="2" opacity="0"/>
+        <g class="yq-note-group" data-note-id="${n.id}" data-col="${n.col}" data-row="${n.row}" style="cursor:pointer">
+          <!-- 独立琴弦段热区：点这段琴弦任意位置都只响这段琴弦 -->
+          <rect class="yq-hit-area" x="${segX1}" y="${cy - 17}" width="${segWidth}" height="34" fill="transparent"/>
+          <!-- 当前音位对应的独立琴弦段 -->
+          <line class="yq-course-line" x1="${segX1}" y1="${cy}" x2="${segX2}" y2="${cy}"
+                stroke="rgba(255,244,218,0.42)" stroke-width="2.2" stroke-linecap="round"/>
+          <!-- 击弦波纹环（不拦截点击） -->
+          <circle class="yq-ripple" cx="${cx}" cy="${cy}" r="15" fill="none" stroke="#ffd166" stroke-width="2" opacity="0" pointer-events="none"/>
           <!-- 拟物音位圆点（类似琴面贴纸） -->
           <circle class="yq-dot-bg" cx="${cx}" cy="${cy}" r="14.5"
                   fill="${n.isAnchor ? '#3b2e18' : '#251c15'}"
                   stroke="${n.isAnchor ? '#e8c274' : 'rgba(232,194,116,0.45)'}"
                   stroke-width="${n.isAnchor ? '2' : '1.4'}"/>
-          <g class="yq-label" fill="#f7efe2">
-            <text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-size="${n.jianpu.length > 1 ? '10.5' : '12.5'}" font-weight="700" pointer-events="none">${n.jianpu}</text>
+          <g class="yq-label" fill="#f7efe2" pointer-events="none">
+            <text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-size="${n.jianpu.length > 1 ? '10.5' : '12.5'}" font-weight="700">${n.jianpu}</text>
             ${dotsMarkup}
           </g>
         </g>
@@ -416,22 +438,27 @@ const InstrumentViews = (() => {
           }).join('')}
         </g>
 
+        <!-- 背景完整复弦（仅装饰，不拦截点击） -->
+        <g class="yq-base-strings" pointer-events="none">${baseStringsMarkup}</g>
+
         <!-- 4排红木琴码 -->
-        ${bridgeXs.map((bx, i) => `
-          <g>
-            <rect x="${bx - 5}" y="82" width="10" height="272" rx="4" fill="#4f200e" stroke="#240d05" stroke-width="1.5"/>
-            <line x1="${bx}" y1="86" x2="${bx}" y2="350" stroke="#e4c288" stroke-width="1.4" opacity="0.7"/>
-            <rect x="${bx - 30}" y="22" width="60" height="22" rx="11" fill="#231c17" stroke="rgba(212,168,83,0.45)" stroke-width="1.2"/>
-            <text x="${bx}" y="37" text-anchor="middle" fill="#e8c274" font-size="11" font-weight="600">${bridgeNames[i]}</text>
-          </g>
-        `).join('')}
+        <g pointer-events="none">
+          ${bridgeXs.map((bx, i) => `
+            <g>
+              <rect x="${bx - bridgeHalfW}" y="82" width="${bridgeHalfW * 2}" height="272" rx="4" fill="#4f200e" stroke="#240d05" stroke-width="1.5"/>
+              <line x1="${bx}" y1="86" x2="${bx}" y2="350" stroke="#e4c288" stroke-width="1.4" opacity="0.7"/>
+              <rect x="${bx - 30}" y="22" width="60" height="22" rx="11" fill="#231c17" stroke="rgba(212,168,83,0.45)" stroke-width="1.2"/>
+              <text x="${bx}" y="37" text-anchor="middle" fill="#e8c274" font-size="11" font-weight="600">${bridgeNames[i]}</text>
+            </g>
+          `).join('')}
+        </g>
 
         <!-- 音位击弦点 -->
         <g id="yq-notes">${notesMarkup}</g>
 
         <!-- 底部方向提示 -->
         <text x="290" y="405" text-anchor="middle" fill="#9c9082" font-size="12">
-          👆 点击琴面上任意简谱圆点即可敲响标准音 · 左侧/右侧弦轴用调音扳手微调
+          👆 点击任意一段琴弦或简谱圆点即可敲响该段琴弦 · 两侧弦轴用调音扳手微调
         </text>
 
         <!-- 实时调弦方向浮动提示 -->

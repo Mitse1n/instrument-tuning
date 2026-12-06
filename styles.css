@@ -287,6 +287,12 @@ button {
   stroke-width: 2.2;
 }
 
+.yq-note-group:hover .yq-course-line {
+  stroke: rgba(255, 229, 163, 0.9);
+  stroke-width: 2.8;
+  filter: drop-shadow(0 0 5px rgba(255, 215, 115, 0.7));
+}
+
 .yq-note-group.is-selected .yq-dot-bg {
   fill: #d9aa52;
   stroke: #fff4d6;
@@ -299,8 +305,9 @@ button {
 }
 
 .yq-note-group.is-selected .yq-course-line {
-  stroke: rgba(255, 212, 112, 0.75);
-  stroke-width: 2.4;
+  stroke: #ffd470;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 7px rgba(255, 209, 102, 0.9));
 }
 
 .gz-string-group.is-selected .gz-bridge polygon {
@@ -373,6 +380,10 @@ button {
   45%  { transform: translateY(-1.5px); }
   60%  { transform: translateY(1px); }
   100% { transform: translateY(0); }
+}
+
+.yq-note-group.is-plucking .yq-course-line {
+  animation: string-vibrate-y 0.42s ease-out;
 }
 
 .yq-note-group.is-plucking .yq-ripple {
