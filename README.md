@@ -2,7 +2,7 @@
 
 一个无需安装的在线调音工具，可点击乐器试听标准音，并通过麦克风实时检测音准。
 
-在线使用：https://Mitse1n.github.io/instrument-tuning/
+在线使用：https://instrument-tuning.pages.dev/
 
 ## 本地运行
 
@@ -18,4 +18,15 @@ python3 -m http.server 8000
 
 项目使用原生 HTML、CSS 和 JavaScript，无需安装依赖或构建。
 
-GitHub Pages 发布源为 `main` 分支的根目录。将更改推送到 `main` 后，GitHub 会自动更新网站。
+Cloudflare Pages 项目名为 `instrument-tuning`，当前使用 Direct Upload（直接上传）方式部署。
+
+更新网站时，将以下 6 个文件放在 ZIP 压缩包根目录，在 Cloudflare 控制台打开该 Pages 项目并创建新的生产部署：
+
+- `index.html`
+- `styles.css`
+- `app.js`
+- `audio.js`
+- `instruments.js`
+- `instrument-views.js`
+
+此部署方式需要手动上传更新，推送 GitHub 仓库不会自动更新 Cloudflare Pages。
