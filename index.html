@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>乐器在线调音</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 视图一：拟物乐器选择台 -->
+    <main id="selection-view" class="view">
+      <section class="hero">
+        <h1>点一下你的乐器，开始调音</h1>
+        <p class="hero-desc">
+          不用懂乐理，直接点乐器上的琴弦听标准音，再打开麦克风弹一下，哪里不准看图就明白。
+        </p>
+      </section>
+
+      <section id="instrument-grid" class="instrument-grid" aria-label="选择乐器"></section>
+    </main>
+
+    <!-- 视图二：极简拟物调音工作台 -->
+    <main id="tuner-view" class="view hidden">
+      <div class="studio-layout">
+        <!-- 左侧主视觉：拟物乐器实物交互舞台 -->
+        <section class="instrument-stage-card" aria-label="交互式乐器图">
+          <div class="stage-header">
+            <div class="stage-title-row">
+              <button id="btn-back" class="btn-back-mini" type="button" title="返回选择乐器">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                <span>换乐器</span>
+              </button>
+              <h2 id="active-inst-name">小提琴</h2>
+            </div>
+            <div class="stage-legend">
+              <span class="legend-item"><i class="dot dot-gold"></i>已选</span>
+              <span class="legend-item"><i class="dot dot-red"></i>偏音</span>
+              <span class="legend-item"><i class="dot dot-green"></i>准了</span>
+            </div>
+          </div>
+
+          <!-- 拟物 SVG 乐器容器 -->
+          <div id="instrument-stage" class="instrument-stage"></div>
+        </section>
+
+        <!-- 右侧：极简直觉调音控制台 -->
+        <aside class="control-column">
+          <!-- 1. 拟物实体调音表盘 + 操作指导 -->
+          <section class="console-card meter-card">
+            <div class="meter-scale-labels">
+              <span class="scale-flat">♭ 太低了 · 拧紧</span>
+              <span class="scale-ok">✓ 刚刚好</span>
+              <span class="scale-sharp">放松 · 太高了 ♯</span>
+            </div>
+
+            <div class="tuner-meter-wrap">
+              <canvas id="tuner-meter" width="440" height="92"></canvas>
+            </div>
+          </section>
+
+          <!-- 2. 大号实体麦克风开关 -->
+          <section class="console-card mic-card">
+            <button id="btn-mic" class="btn-mic-physical" type="button">
+              <span class="mic-led" id="mic-led"></span>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="2" width="6" height="11" rx="3"/>
+                <path d="M5 10a7 7 0 0 0 14 0"/>
+                <line x1="12" y1="17" x2="12" y2="21"/>
+                <line x1="8" y1="21" x2="16" y2="21"/>
+              </svg>
+              <span id="btn-mic-text">打开麦克风</span>
+            </button>
+
+            <div id="mic-error" class="mic-error hidden" role="alert"></div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script src="instruments.js"></script>
+  <script src="instrument-views.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
