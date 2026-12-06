@@ -443,6 +443,7 @@ button {
 
 .btn-mic-physical:hover { filter: brightness(1.06); }
 .btn-mic-physical:active { transform: translateY(1px); }
+.btn-mic-physical:disabled { opacity: 0.7; cursor: wait; }
 
 .btn-mic-physical.active {
   background: linear-gradient(180deg, #e05a4d 0%, #a82e24 100%);
@@ -478,7 +479,15 @@ button {
   background: rgba(255, 94, 77, 0.16);
   color: #ffc2ba;
   font-size: 0.82rem;
+  line-height: 1.65;
 }
+
+.mic-hint { margin: 10px 0 0; color: var(--text-muted, #c7bba8); font-size: 0.76rem; line-height: 1.6; }
+.mic-error p { margin: 6px 0; }
+.mic-error ol { margin: 8px 0 12px; padding-left: 1.5em; }
+.mic-error li + li { margin-top: 6px; }
+.btn-copy-site { padding: 8px 12px; border-radius: 8px; color: #ffe1aa; background: rgba(229, 184, 99, 0.14); font-size: inherit; }
+.site-address { display: block; width: 100%; min-width: 0; margin-top: 8px; padding: 8px; border: 1px solid rgba(255, 194, 186, 0.25); border-radius: 6px; color: inherit; background: rgba(0, 0, 0, 0.15); font-size: 16px; }
 
 /* ---------------- 竖屏 / 窄屏自适应 ---------------- */
 

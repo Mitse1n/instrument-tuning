@@ -30,3 +30,15 @@ Cloudflare Pages 项目名为 `instrument-tuning`，当前使用 Direct Upload�
 - `instrument-views.js`
 
 此部署方式需要手动上传更新，推送 GitHub 仓库不会自动更新 Cloudflare Pages。
+
+## 手机麦克风
+
+首次点击「打开麦克风」后，需要允许浏览器和本网站使用麦克风。如果 iPhone Chrome 没有弹窗、直接提示权限被拦截，请在「设置 → App → Chrome」中开启麦克风，再返回网页重试。旧版 iOS 的路径为「设置 → Chrome」。也可以在 Safari 中打开网站并允许麦克风。
+
+网页无法自行修改系统权限。权限被拒绝时，页面会按浏览器显示恢复步骤。切换到后台或返回乐器选择页会停止录音，回到调音界面后需重新点击开启。
+
+运行麦克风启动、权限失败重试和音高检测的回归检查：
+
+```sh
+node --test tests/microphone.test.cjs
+```

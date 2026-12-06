@@ -517,6 +517,48 @@ class ReferenceSynth {
 /**
  * 基于 YIN 算法的麦克风实时音高检测器
  */
+function microphoneErrorHelp(error, userAgent = navigator.userAgent) {
+  const name = error?.name;
+  const isIOS = /iPhone|iPad|iPod/.test(userAgent) ||
+    (/Macintosh/.test(userAgent) && navigator.maxTouchPoints > 1);
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+    let steps;
+    if (isIOS && /CriOS/.test(userAgent)) {
+      steps = [
+        '打开 iPhone「设置 → App → Chrome」（旧版系统为「设置 → Chrome」），开启「麦克风」。',
+        '如果地址栏有麦克风图标，点开后也要允许本网站使用麦克风。',
+        '回到网页，点击「重新开启麦克风」；弹出权限提示时选择「允许」。',
+        '如果没有麦克风开关或仍然无法开启，可复制网址，在 Safari 中打开并允许麦克风。'
+      ];
+    } else if (isIOS) {
+      steps = [
+        '在 Safari 地址栏打开网站菜单，进入「网站设置」，将「麦克风」设为「询问」或「允许」。',
+        '回到网页，点击「重新开启麦克风」，并在权限提示中选择「允许」。',
+        '如果在微信等 App 内打开，请复制网址，改用 Safari 打开。'
+      ];
+    } else {
+      steps = [
+        '点地址栏旁的网站权限图标，允许本网站使用麦克风。',
+        '在手机或电脑的系统设置中，检查浏览器的麦克风权限是否已开启。',
+        '回到网页，点击「重新开启麦克风」；若仍被拦截，请刷新页面后再试。'
+      ];
+    }
+    return { title: '麦克风权限被拦截', message: '浏览器或系统未允许录音。网页无法替你打开权限，请按下面的步骤恢复。', steps };
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return { title: '没有找到麦克风', message: '请检查手机或电脑的麦克风是否可用，再重新开启。', steps: [] };
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+    return { title: '麦克风暂时无法使用', message: '请结束通话或关闭正在录音的应用，再重新开启；若仍然失败，请关闭浏览器后重新打开。', steps: [] };
+  }
+  if (name === 'AudioContextError') {
+    return { title: '声音处理未能启动', message: '请保持网页在前台，再点击「重新开启麦克风」；若仍然失败，请刷新页面。', steps: [] };
+  }
+  const message = /[\u3400-\u9fff]/.test(error?.message || '')
+    ? error.message : '请保持网页在前台，使用 Safari 或 Chrome 打开 HTTPS 网址后重试。';
+  return { title: '无法开启麦克风', message, steps: [] };
+}
+
 class PitchDetector {
   constructor() {
     this.ctx = null;
@@ -525,6 +567,9 @@ class PitchDetector {
     this.analyser = null;
     this.buffer = null;
     this.isRunning = false;
+    this.isStarting = false;
+    this.startId = 0;
+    this.silentGain = null;
     this.rafId = null;
 
     this.pitchHistory = [];
@@ -533,43 +578,104 @@ class PitchDetector {
     this.onPitch = null;
   }
 
-  async start(onPitch) {
-    if (this.isRunning) return;
-    this.onPitch = onPitch;
+  async start(onPitch, onEnded) {
+    if (this.isRunning) return true;
+    if (this.isStarting) return false;
 
+    if (window.isSecureContext === false) {
+      throw new Error('麦克风需要安全连接，请通过 HTTPS 网址打开此页面。');
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('当前浏览器不支持麦克风访问，请使用最新版 Chrome / Safari / Edge，并通过 localhost 或 HTTPS 打开。');
+      throw new Error('当前浏览器无法访问麦克风，请复制网址，在 Safari 或 Chrome 中打开。');
     }
-
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false
-      }
-    });
-
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    this.ctx = new AudioCtx();
-    if (this.ctx.state === 'suspended') {
-      await this.ctx.resume();
+    if (!AudioCtx) {
+      throw new Error('当前浏览器不支持声音处理，请使用 Safari 或 Chrome 打开。');
     }
 
-    this.source = this.ctx.createMediaStreamSource(this.stream);
-    this.analyser = this.ctx.createAnalyser();
-    this.analyser.fftSize = 4096;
-    this.analyser.smoothingTimeConstant = 0;
-    this.source.connect(this.analyser);
+    const startId = ++this.startId;
+    this.isStarting = true;
+    this.onPitch = onPitch;
+    try {
+      // 在点击事件的同步阶段唤醒音频，避免等待手机权限弹窗后丢失用户手势。
+      const ctx = new AudioCtx();
+      this.ctx = ctx;
+      const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
+      // 权限请求期间也可能拒绝恢复音频，先收集结果，避免未处理的 Promise 拒绝。
+      const audioReady = resumed.then(() => null, () => new Error('声音处理未能启动'));
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          video: false
+        });
+      } catch (error) {
+        // 仅在音频约束不兼容时降级；权限被拒绝时不重复弹窗。
+        if (startId !== this.startId) return false;
+        if (error.name !== 'OverconstrainedError') throw error;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+      // 等待授权时可能已经返回首页或离开页面，迟到的麦克风流必须立即释放。
+      if (startId !== this.startId) {
+        stream.getTracks().forEach(track => track.stop());
+        return false;
+      }
+      this.stream = stream;
+      let resumeTimeout;
+      let audioError;
+      try {
+        audioError = await Promise.race([
+          audioReady,
+          new Promise(resolve => {
+            resumeTimeout = setTimeout(() => resolve(new Error('声音处理未能启动')), 5000);
+          })
+        ]);
+      } finally {
+        clearTimeout(resumeTimeout);
+      }
+      if (startId !== this.startId) return false;
+      if (audioError || ctx.state !== 'running') {
+        const error = audioError || new Error('声音处理未能启动');
+        error.name = 'AudioContextError';
+        throw error;
+      }
 
-    this.buffer = new Float32Array(this.analyser.fftSize);
-    this.pitchHistory = [];
-    this.smoothedFreq = null;
-    this.isRunning = true;
+      this.source = ctx.createMediaStreamSource(stream);
+      this.analyser = ctx.createAnalyser();
+      this.analyser.fftSize = 4096;
+      this.analyser.smoothingTimeConstant = 0;
+      this.source.connect(this.analyser);
+      // 保持 WebKit 音频图持续处理，但不把麦克风声音播放出来。
+      this.silentGain = ctx.createGain();
+      this.silentGain.gain.value = 0;
+      this.analyser.connect(this.silentGain);
+      this.silentGain.connect(ctx.destination);
 
-    this._loop();
+      this.buffer = new Float32Array(this.analyser.fftSize);
+      this.pitchHistory = [];
+      this.smoothedFreq = null;
+      this.lastValidTime = 0;
+      this.isRunning = true;
+      stream.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
+        if (startId !== this.startId) return;
+        this.stop();
+        if (onEnded) onEnded();
+      }, { once: true }));
+
+      this._loop();
+      return true;
+    } catch (error) {
+      if (startId !== this.startId) return false;
+      this.stop();
+      throw error;
+    } finally {
+      if (startId === this.startId) this.isStarting = false;
+    }
   }
 
   stop() {
+    this.startId++;
+    this.isStarting = false;
     this.isRunning = false;
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
@@ -579,14 +685,24 @@ class PitchDetector {
       try { this.source.disconnect(); } catch (_) {}
       this.source = null;
     }
+    if (this.analyser) {
+      try { this.analyser.disconnect(); } catch (_) {}
+      this.analyser = null;
+    }
+    if (this.silentGain) {
+      try { this.silentGain.disconnect(); } catch (_) {}
+      this.silentGain = null;
+    }
     if (this.stream) {
       this.stream.getTracks().forEach(t => t.stop());
       this.stream = null;
     }
     if (this.ctx) {
-      try { this.ctx.close(); } catch (_) {}
+      try { this.ctx.close().catch(() => {}); } catch (_) {}
       this.ctx = null;
     }
+    this.buffer = null;
+    this.onPitch = null;
     this.pitchHistory = [];
     this.smoothedFreq = null;
   }

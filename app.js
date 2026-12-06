@@ -8,6 +8,8 @@
     instrument: null,
     selectedNote: null,
     micActive: false,
+    micStarting: false,
+    micRequestId: 0,
 
     // LED 滑块平滑动画状态
     meterCents: 0,
@@ -33,6 +35,12 @@
   const elBtnMic = document.getElementById('btn-mic');
   const elBtnMicText = document.getElementById('btn-mic-text');
   const elMicError = document.getElementById('mic-error');
+  const elMicErrorTitle = document.getElementById('mic-error-title');
+  const elMicErrorMessage = document.getElementById('mic-error-message');
+  const elMicErrorSteps = document.getElementById('mic-error-steps');
+  const elCopySite = document.getElementById('btn-copy-site');
+  const elSiteAddress = document.getElementById('site-address');
+  elSiteAddress.value = window.location.href;
 
   // ---------------- 初始化 ----------------
   function init() {
@@ -76,6 +84,7 @@
 
     synth.stopAll(0.05);
     state.instrument = inst;
+    elMicError.classList.add('hidden');
     elActiveName.textContent = inst.name;
 
     // 渲染大型交互式拟物乐器图
@@ -97,7 +106,7 @@
 
   function returnHome() {
     synth.stopAll(0.05);
-    if (state.micActive) stopMic();
+    stopMic();
     state.instrument = null;
     elTunerView.classList.add('hidden');
     elSelectionView.classList.remove('hidden');
@@ -117,6 +126,7 @@
 
   // ---------------- 麦克风控制与音高反馈 ----------------
   async function toggleMic() {
+    if (state.micStarting) return;
     if (state.micActive) {
       stopMic();
     } else {
@@ -125,23 +135,58 @@
   }
 
   async function startMic() {
+    const requestId = ++state.micRequestId;
+    state.micStarting = true;
+    elBtnMic.disabled = true;
+    elBtnMic.setAttribute('aria-busy', 'true');
+    elBtnMicText.textContent = '等待麦克风授权…';
     elMicError.classList.add('hidden');
     synth.stopAll(0.05);
 
     try {
-      await detector.start(onPitchFrame);
+      const started = await detector.start(onPitchFrame, () => {
+        stopMic();
+        showMicError(new Error('麦克风连接已中断，请保持网页在前台并重新开启。'));
+      });
+      if (!started || requestId !== state.micRequestId) return;
       state.micActive = true;
       elBtnMic.classList.add('active');
+      elBtnMic.setAttribute('aria-pressed', 'true');
       elBtnMicText.textContent = '正在听音… 点击关闭';
     } catch (err) {
-      elMicError.textContent = `无法开启麦克风：${err.message || '请在浏览器地址栏允许麦克风权限。'}`;
-      elMicError.classList.remove('hidden');
+      if (requestId !== state.micRequestId) return;
+      showMicError(err);
+      elBtnMicText.textContent = '重新开启麦克风';
+    } finally {
+      if (requestId === state.micRequestId) {
+        state.micStarting = false;
+        elBtnMic.disabled = false;
+        elBtnMic.setAttribute('aria-busy', 'false');
+      }
     }
   }
 
+  function showMicError(error) {
+    const help = microphoneErrorHelp(error);
+    elMicErrorTitle.textContent = help.title;
+    elMicErrorMessage.textContent = help.message;
+    elMicErrorSteps.replaceChildren(...help.steps.map(step => {
+      const item = document.createElement('li');
+      item.textContent = step;
+      return item;
+    }));
+    elMicErrorSteps.classList.toggle('hidden', help.steps.length === 0);
+    elMicError.classList.remove('hidden');
+  }
+
   function stopMic() {
+    state.micRequestId++;
     detector.stop();
     state.micActive = false;
+    state.micStarting = false;
+    elBtnMic.disabled = false;
+    elBtnMic.setAttribute('aria-busy', 'false');
+    elBtnMic.setAttribute('aria-pressed', 'false');
     elBtnMic.classList.remove('active');
     elBtnMicText.textContent = '打开麦克风';
 
@@ -292,6 +337,20 @@
   function bindEvents() {
     elBtnBack.addEventListener('click', returnHome);
     elBtnMic.addEventListener('click', toggleMic);
+    elCopySite.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(elSiteAddress.value);
+        elCopySite.textContent = '网址已复制';
+      } catch (_) {
+        elSiteAddress.focus();
+        elSiteAddress.select();
+        elCopySite.textContent = '请长按下方网址复制';
+      }
+    });
+    window.addEventListener('pagehide', stopMic);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && state.micActive) stopMic();
+    });
   }
 
   init();

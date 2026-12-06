@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>乐器在线调音</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261206-mic1" />
 </head>
 <body>
   <div class="app-shell">
@@ -63,7 +63,7 @@
 
           <!-- 2. 大号实体麦克风开关 -->
           <section class="console-card mic-card">
-            <button id="btn-mic" class="btn-mic-physical" type="button">
+            <button id="btn-mic" class="btn-mic-physical" type="button" aria-pressed="false" aria-describedby="mic-hint">
               <span class="mic-led" id="mic-led"></span>
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="9" y="2" width="6" height="11" rx="3"/>
@@ -74,7 +74,14 @@
               <span id="btn-mic-text">打开麦克风</span>
             </button>
 
-            <div id="mic-error" class="mic-error hidden" role="alert"></div>
+            <p id="mic-hint" class="mic-hint">首次使用请选择「允许」麦克风。声音仅在本机处理。</p>
+            <div id="mic-error" class="mic-error hidden" role="alert">
+              <strong id="mic-error-title"></strong>
+              <p id="mic-error-message"></p>
+              <ol id="mic-error-steps"></ol>
+              <button id="btn-copy-site" class="btn-copy-site" type="button">复制网址，用其他浏览器打开</button>
+              <input id="site-address" class="site-address" type="text" readonly aria-label="本页网址，可长按复制" />
+            </div>
           </section>
         </aside>
       </div>
@@ -83,7 +90,7 @@
 
   <script src="instruments.js"></script>
   <script src="instrument-views.js"></script>
-  <script src="audio.js"></script>
-  <script src="app.js"></script>
+  <script src="audio.js?v=20261206-mic1"></script>
+  <script src="app.js?v=20261206-mic1"></script>
 </body>
 </html>
